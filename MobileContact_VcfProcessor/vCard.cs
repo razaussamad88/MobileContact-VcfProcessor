@@ -89,46 +89,46 @@ namespace MobileContact_VcfProcessor
     {
         private List<string> PhoneNumbers = new List<string>();
 
-        public string CELL;
+        public List<string> CELL = new List<string>();
         public string CELL_PREF;
 
-        public string HOME;
-        public string HOME_FAX;
+        public List<string> HOME = new List<string>();
+        public List<string> HOME_FAX = new List<string>();
         public string HOME_PREF;
 
         public string PREF;
 
-        public string VOICE;
+        public List<string> VOICE = new List<string>();
         public string VOICE_PREF;
 
-        public string WORK;
-        public string WORK_FAX;
+        public List<string> WORK = new List<string>();
+        public List<string> WORK_FAX = new List<string>();
         public string WORK_PREF;
     }
 
 
     class vCardTag
     {
-        public const string COUNTRYISO = "COUNTRYISO";
         public const string FN = "FN";
         public const string N = "N";
         public const string ORG = "ORG";
+        public const string COUNTRYISO = "COUNTRYISO";
+
+        public const string PREF = "TEL;PREF";
 
         public const string CELL = "TEL;CELL";
         public const string CELL_PREF = "TEL;CELL;PREF";
 
         public const string HOME = "TEL;HOME";
-        public const string HOME_FAX = "TEL;HOME;FAX";
         public const string HOME_PREF = "TEL;HOME;PREF";
-
-        public const string PREF = "TEL;PREF";
+        public const string HOME_FAX = "TEL;HOME;FAX";
 
         public const string VOICE = "TEL;VOICE";
         public const string VOICE_PREF = "TEL;VOICE;PREF";
 
         public const string WORK = "TEL;WORK";
-        public const string WORK_FAX = "TEL;WORK;FAX";
         public const string WORK_PREF = "TEL;WORK;PREF";
+        public const string WORK_FAX = "TEL;WORK;FAX";
     }
 
     class vCard
@@ -160,6 +160,17 @@ namespace MobileContact_VcfProcessor
                 unique_Contacts.Add(parsedContact, this);
         }
 
+        private void AddUnique(Dictionary<string, vCard> unique_Contacts, List<string> currFields)
+        {
+            foreach (var item in currFields)
+            {
+                string parsedContact = String.Empty;
+
+                if (!String.IsNullOrEmpty(item) && !unique_Contacts.ContainsKey(parsedContact = this.ParseContactNumber(item)))
+                    unique_Contacts.Add(parsedContact, this);
+            }
+        }
+
         private void AddRepeat(Dictionary<string, List<vCard>> repeated_Contacts, string currField)
         {
             if (!String.IsNullOrEmpty(currField))
@@ -173,24 +184,83 @@ namespace MobileContact_VcfProcessor
             }
         }
 
+        private void AddRepeat(Dictionary<string, List<vCard>> repeated_Contacts, List<string> currFields)
+        {
+            foreach (var item in currFields)
+            {
+                if (!String.IsNullOrEmpty(item))
+                {
+                    string parsedContact = String.Empty;
+
+                    if (!repeated_Contacts.ContainsKey(parsedContact = this.ParseContactNumber(item)))
+                        repeated_Contacts.Add(parsedContact, new List<vCard>());
+
+                    repeated_Contacts[parsedContact].Add(this);
+                }
+            }
+        }
+
         private void SetFieldValue(ref string currField, string fieldNewValue, bool isPhoneNumber = true)
         {
             if (String.IsNullOrEmpty(currField))
             {
                 currField = fieldNewValue;
 
-                //if (!isPhoneNumber)
-                //    currField = currField.Trim().Replace(";", String.Empty);
-
                 if (!isPhoneNumber && !currField.StartsWith("CHARSET=UTF-8;"))
-                    //currField = currField.Replace(";", " ").Trim();
                     currField = currField.Trim().Replace(";", String.Empty);
             }
         }
 
+        private void SetFieldValue(ref List<string> currFields, string fieldNewValue, bool isPhoneNumber = true)
+        {
+            if (currFields != null)
+            {
+                string tmpStr = fieldNewValue;
+
+                if (!isPhoneNumber && !tmpStr.StartsWith("CHARSET=UTF-8;"))
+                    tmpStr = tmpStr.Trim().Replace(";", String.Empty);
+
+                currFields.Add(tmpStr);
+            }
+        }
+
+        //public void SetField_(string fieldKey, string fieldNewValue)
+        //{
+        //    switch (fieldKey.ToUpper())
+        //    {
+        //        case vCardTag.N: SetFieldValue(ref this.NAME, fieldNewValue, false); break;
+        //        case vCardTag.FN: SetFieldValue(ref this.FULLNAME, fieldNewValue, false); break;
+        //        case vCardTag.ORG: SetFieldValue(ref this.ORGANIZATION, fieldNewValue, false); break;
+
+        //        case vCardTag.COUNTRYISO: SetFieldValue(ref this.COUNTRYISO, fieldNewValue, false); break;
+
+
+        //        #region Phone Numbers
+
+        //        //case vCardTag.CELL: SetFieldValue(ref this.TELEPHONE.CELL, fieldNewValue); break;
+        //        //case vCardTag.CELL_PREF: SetFieldValue(ref this.TELEPHONE.CELL_PREF, fieldNewValue); break;
+
+        //        //case vCardTag.HOME: SetFieldValue(ref this.TELEPHONE.HOME, fieldNewValue); break;
+        //        //case vCardTag.HOME_FAX: SetFieldValue(ref this.TELEPHONE.HOME_FAX, fieldNewValue); break;
+        //        //case vCardTag.HOME_PREF: SetFieldValue(ref this.TELEPHONE.HOME_PREF, fieldNewValue); break;
+
+        //        //case vCardTag.PREF: SetFieldValue(ref this.TELEPHONE.PREF, fieldNewValue); break;
+        //        //case vCardTag.VOICE: SetFieldValue(ref this.TELEPHONE.VOICE, fieldNewValue); break;
+        //        //case vCardTag.VOICE_PREF: SetFieldValue(ref this.TELEPHONE.VOICE_PREF, fieldNewValue); break;
+
+        //        //case vCardTag.WORK: SetFieldValue(ref this.TELEPHONE.WORK, fieldNewValue); break;
+        //        //case vCardTag.WORK_FAX: SetFieldValue(ref this.TELEPHONE.WORK_FAX, fieldNewValue); break;
+        //        //case vCardTag.WORK_PREF: SetFieldValue(ref this.TELEPHONE.WORK_PREF, fieldNewValue); break;
+        //        #endregion
+
+        //        default: break;
+        //    }
+        //}
+
+
         public void SetField(string fieldKey, string fieldNewValue)
         {
-            switch (fieldKey.ToUpper())
+            switch (fieldKey)
             {
                 case vCardTag.N: SetFieldValue(ref this.NAME, fieldNewValue, false); break;
                 case vCardTag.FN: SetFieldValue(ref this.FULLNAME, fieldNewValue, false); break;
@@ -201,14 +271,15 @@ namespace MobileContact_VcfProcessor
 
                 #region Phone Numbers
 
+                case vCardTag.PREF: SetFieldValue(ref this.TELEPHONE.PREF, fieldNewValue); break;
+
                 case vCardTag.CELL: SetFieldValue(ref this.TELEPHONE.CELL, fieldNewValue); break;
                 case vCardTag.CELL_PREF: SetFieldValue(ref this.TELEPHONE.CELL_PREF, fieldNewValue); break;
 
                 case vCardTag.HOME: SetFieldValue(ref this.TELEPHONE.HOME, fieldNewValue); break;
-                case vCardTag.HOME_FAX: SetFieldValue(ref this.TELEPHONE.HOME_FAX, fieldNewValue); break;
                 case vCardTag.HOME_PREF: SetFieldValue(ref this.TELEPHONE.HOME_PREF, fieldNewValue); break;
+                case vCardTag.HOME_FAX: SetFieldValue(ref this.TELEPHONE.HOME_FAX, fieldNewValue); break;
 
-                case vCardTag.PREF: SetFieldValue(ref this.TELEPHONE.PREF, fieldNewValue); break;
                 case vCardTag.VOICE: SetFieldValue(ref this.TELEPHONE.VOICE, fieldNewValue); break;
                 case vCardTag.VOICE_PREF: SetFieldValue(ref this.TELEPHONE.VOICE_PREF, fieldNewValue); break;
 
@@ -295,6 +366,20 @@ namespace MobileContact_VcfProcessor
 
             else
                 this.AddRepeat(this.m_Repeated_PhoneNum, parsedContact);
+        }
+
+        private void Process(List<string> currFields)
+        {
+            string parsedContact = String.Empty;
+
+            foreach (var item in currFields)
+            {
+                if (!String.IsNullOrEmpty(item) && !this.m_Unique_PhoneNum.ContainsKey(parsedContact = this.ParseContactNumber(item)))
+                    this.m_Unique_PhoneNum.Add(parsedContact, this);
+
+                else
+                    this.AddRepeat(this.m_Repeated_PhoneNum, parsedContact);
+            }
         }
 
 
