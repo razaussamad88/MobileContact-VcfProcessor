@@ -33,6 +33,8 @@ ScaffoldingReadMe.txt
 
 # NuGet Packages
 *.nupkg
+packages/
+
 # NuGet Symbol Packages
 *.snupkg
 
@@ -46,6 +48,15 @@ CodeCoverage/
 
 # MSBuild Binary and Structured Log
 *.binlog
+
+# Runtime logs and downloaded data
+**/logs/
+*.log
+
+# Visual Studio local state (locked while the IDE is open)
+.vs/
+*.suo
+*.user
 
 # MSTest test Results
 [Tt]est[Rr]esult*/
