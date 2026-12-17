@@ -8,8 +8,18 @@ namespace MobileContact_VcfProcessor
 {
     class vCardProcessor
     {
+        private bool m_IsSortByFullName = false;
+        private string m_InputFileName = null;
+
+        public vCardProcessor(bool isMaintain_VCF_Content_Order = true)
+        {
+            m_IsSortByFullName = !isMaintain_VCF_Content_Order;
+        }
+
         public void Process(string sInputFileName)
         {
+            this.m_InputFileName = sInputFileName;
+
             List<vCard> vCards = new List<vCard>();
 
             try
@@ -24,16 +34,31 @@ namespace MobileContact_VcfProcessor
 
                 vCards = ParsedFromFile(sInputFileName);
 
-                var all_vCards = vCards.ToList()
-                    .Select(p => new vCard
-                    {
-                        NAME = p.NAME,
-                        FULLNAME = p.FULLNAME,
-                        TELEPHONE = p.TELEPHONE,
-                        ORGANIZATION = p.ORGANIZATION
-                    })
-                    //.OrderBy(o => o.FULLNAME).ThenBy(o => o.NAME).ThenBy(o => o.ORGANIZATION)
-                    .ToList();
+                var all_vCards = (this.m_IsSortByFullName) ?
+                    vCards.ToList()
+                        .Select(p => new vCard
+                        {
+                            NAME = p.NAME,
+                            FULLNAME = p.FULLNAME,
+                            TELEPHONE = p.TELEPHONE,
+                            ORGANIZATION = p.ORGANIZATION,
+                            CATEGORIES = p.CATEGORIES
+                        })
+                        .OrderBy(o => o.FULLNAME).ThenBy(o => o.NAME).ThenBy(o => o.ORGANIZATION)
+                        .ToList()
+                        :
+                    vCards.ToList()
+                        .Select(p => new vCard
+                        {
+                            NAME = p.NAME,
+                            FULLNAME = p.FULLNAME,
+                            TELEPHONE = p.TELEPHONE,
+                            ORGANIZATION = p.ORGANIZATION,
+                            CATEGORIES = p.CATEGORIES
+                        })
+                        .ToList();
+
+                #region unused
 
                 //var non_empty_contacts = vCards.ToList()
                 //    .Where(x =>
@@ -64,33 +89,27 @@ namespace MobileContact_VcfProcessor
                 //    .OrderBy(o => o.FULLNAME).ThenBy(o => o.NAME).ThenBy(o => o.ORGANIZATION).ToList();
 
                 //Dictionary<string, vCard> unique_PhoneNum = new Dictionary<string, vCard>();
-                //Dictionary<string, List<vCard>> repeated_PhoneNum = new Dictionary<string, List<vCard>>();
+                //Dictionary<string, List<vCard>> repeated_PhoneNum = new Dictionary<string, List<vCard>>(); 
+                #endregion
 
                 foreach (var vCard in all_vCards)
                 {
-                    // insert in unique list
-                    // (otherwise) if repeats, the insert in repeat list
-
-                    //if (!contact.AddUnique(unique_PhoneNum))
-                    //    contact.AddRepeated(repeated_PhoneNum);
-                    //vCard.Process(unique_PhoneNum, repeated_PhoneNum);
                     vCard.Process();
                 }
 
-                var unique_Phones = (from n in all_vCards where n.Unique_PhoneNumbers.Count > 0 select n).ToList();
-                var repeated_Phones = (from n in all_vCards where n.Repeated_PhoneNumbers.Count > 0 select n).ToList();
+                var unique_PhoneNumbers = (from n in all_vCards where n.Unique_PhoneNumbers.Count > 0 select n).ToList();
+                var repeated_PhoneNumbers = (from n in all_vCards where n.Repeated_PhoneNumbers.Count > 0 select n).ToList();
 
-                foreach (var phoneNum in unique_Phones)
+                var tmp = (from n in all_vCards where n.Unique_PhoneNumbers.Count > 0 select n.Unique_PhoneNumbers).ToList();
+
+
+                foreach (var phoneNum in unique_PhoneNumbers)
                 {
                     phoneNum.Process();
                     phoneNum.Dispose_Name();
                 }
 
-                FileInfo fi = new FileInfo(sInputFileName);
-
-                string expVcfFile = String.Format(@"{2}\{0} - EXPORT_{1}.vcf", fi.Name, DateTime.Now.ToString("ddMMyyyy_24Hmmss"), Directory.GetParent(fi.FullName));
-
-                this.ExportVcf(unique_Phones, expVcfFile);
+                this.Export(unique_PhoneNumbers, this.ExportLocation);
             }
             catch (Exception ex)
             {
@@ -99,9 +118,24 @@ namespace MobileContact_VcfProcessor
             finally
             {
                 Console.WriteLine();
-                Console.WriteLine();
 
                 Console.WriteLine("Successfully Parsed Contacts : {0}", vCards.Count);
+            }
+        }
+
+        public string ExportLocation
+        {
+            get
+            {
+                FileInfo fi = new FileInfo(this.m_InputFileName);
+
+                string expVcfFile =
+                    String.Format(@"{2}\{0} @ EXPORT_{1}.vcf",
+                        fi.Name.Remove(fi.Name.Length - fi.Extension.Length),
+                        DateTime.Now.ToString("ddMMyyyy_24Hmmss"),
+                        Directory.GetParent(fi.FullName));
+
+                return expVcfFile;
             }
         }
 
@@ -117,7 +151,7 @@ namespace MobileContact_VcfProcessor
 
             try
             {
-                objReader = new System.IO.StreamReader(sFileName);
+                objReader = new StreamReader(sFileName);
 
                 while (objReader.Peek() >= 1)
                 {
@@ -142,7 +176,9 @@ namespace MobileContact_VcfProcessor
                     else if (sCols == null || sCols.Length > 2)
                         continue;
 
-                    switch (sCols[0].ToUpper())
+                    sCols[0] = sCols[0].ToUpper();
+
+                    switch (sCols[0])
                     {
                         case "BEGIN": card = new vCard(); break;
                         case "END": vCards.Add(card); break;
@@ -168,57 +204,20 @@ namespace MobileContact_VcfProcessor
             return vCards;
         }
 
-        private void ExportVcf(List<vCard> vCards, string sExportFileName)
+        private void Export(List<vCard> vCards, string sExportFileName)
         {
             StreamWriter objWriter = null;
 
             try
             {
-                //var vCards_sorted = (from crd in vCards orderby crd.FULLNAME select crd).ToList();
+                List<vCard> cards = (this.m_IsSortByFullName) ?
+                    (from crd in vCards orderby crd.FULLNAME select crd).ToList() : vCards;
 
                 StringBuilder str_VCF = new StringBuilder();
 
-                //foreach (vCard vCard in vCards_sorted)
-                foreach (vCard vCard in vCards)
+                foreach (vCard vCard in cards)
                 {
-                    str_VCF.AppendLine("BEGIN:VCARD");
-                    str_VCF.AppendLine("VERSION:2.1");
-
-                    if (vCard.FULLNAME.ToUpper().StartsWith("CHARSET") || vCard.FULLNAME.ToUpper().StartsWith("CHARSET"))
-                    {
-                        str_VCF.AppendLine(String.Format("{0};{1}", vCardTag.N, vCard.NAME));
-                        str_VCF.AppendLine(String.Format("{0};{1}", vCardTag.FN, vCard.FULLNAME));
-                    }
-                    else
-                    {
-                        str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.N, vCard.NAME));
-                        str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.FN, vCard.FULLNAME));
-                    }
-
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.ORG, vCard.ORGANIZATION));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.COUNTRYISO, vCard.COUNTRYISO));
-
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.CELL, vCard.TELEPHONE.CELL));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.CELL_PREF, vCard.TELEPHONE.CELL_PREF));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.HOME, vCard.TELEPHONE.HOME));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.HOME_FAX, vCard.TELEPHONE.HOME_FAX));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.HOME_PREF, vCard.TELEPHONE.HOME_PREF));
-
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.PREF, vCard.TELEPHONE.PREF));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.VOICE, vCard.TELEPHONE.VOICE));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.VOICE_PREF, vCard.TELEPHONE.VOICE_PREF));
-
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.WORK, vCard.TELEPHONE.WORK));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.WORK_FAX, vCard.TELEPHONE.WORK_FAX));
-                    str_VCF.AppendLine(String.Format("{0}:{1}", vCardTag.WORK_PREF, vCard.TELEPHONE.WORK_PREF));
-
-
-                    //foreach (var sak in vCard.TELEPHONE.GetPhoneNumbers(vCard.TELEPHONE))
-                    {
-
-                    }
-
-                    str_VCF.AppendLine("END:VCARD");
+                    str_VCF.AppendLine(vCard.Generate());
                 }
 
                 objWriter = new StreamWriter(sExportFileName);
@@ -234,8 +233,6 @@ namespace MobileContact_VcfProcessor
             {
                 objWriter.Dispose();
             }
-
-            //return vCards;
         }
     }
 }
